@@ -181,24 +181,6 @@
     return list;
   }
 
-  const PROFANITY_LIST = [
-    "nigger", "nigga", "faggot", "fag", "chink", "spic", "kike", "gook", "wetback", "tranny",
-    "retard", "cunt", "fuck", "fuk", "fuxk", "shit", "sh!t", "bitch", "biatch", "bastard", "asshole", "ass", 
-    "dick", "cock", "pussy", "slut", "whore", "crap", "damn", "penis", "vagina", "boob"
-  ];
-  const PROFANITY_REGEX = new RegExp(
-    PROFANITY_LIST.map(word => word.replace(/([aeiou])/gi, '$1[e3a4o]*')).join('|'),
-    'gi'
-  );
-
-  function filterProfanity(text) {
-    if (typeof text !== "string") return text;
-    if (text.startsWith("http://") || text.startsWith("https://") || text.startsWith("data:image/")) {
-      return text;
-    }
-    return text.replace(PROFANITY_REGEX, match => '*'.repeat(match.length));
-  }
-
   const ICONS = {
     hash: `<svg class="icon-svg" viewBox="0 0 24 24"><path d="M5.88 21l1.54-7H3.5l.44-2h3.92l1.12-5H5.06l.44-2h3.92l1.1-5h2.04l-1.1 5h4.1l1.1-5h2.04l-1.1 5h3.88l-.44 2h-3.88l-1.12 5h3.88l-.44 2h-3.88l-1.54 7h-2.04l1.54-7h-4.1l-1.54 7H5.88zm4.54-9h4.1l1.12-5h-4.1l-1.12 5z"/></svg>`,
     speaker: `<svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>`,
@@ -3268,7 +3250,7 @@
 
   function escapeHtml(t) {
     if (!t) return '';
-    const filtered = filterProfanity(t);
+    const filtered = t;
     const d = document.createElement('div');
     d.textContent = filtered;
     return d.innerHTML;
@@ -3304,7 +3286,7 @@
 
   function formatMessageHtmlWithLinks(rawText) {
     if (!rawText) return '';
-    const filtered = filterProfanity(rawText);
+    const filtered = rawText;
     const urlRegex = /(https?:\/\/[^\s<>"']+)/gi;
     let lastIndex = 0;
     let out = '';
@@ -3414,7 +3396,7 @@
       ? renderAvatarInnerHtml(ppf, username.charAt(0).toUpperCase(), color, profile ? profile.pfpCrop : null)
       : escapeHtml(username.charAt(0).toUpperCase());
 
-    const cleanText = filterProfanity(text);
+    const cleanText = text;
     const treatAsImage = Boolean(isImage || isDirectImageUrl(cleanText));
     const safeUrlAttr = cleanText.replace(/"/g, '&quot;');
     const content = treatAsImage
@@ -3564,7 +3546,7 @@
       return;
     }
 
-    const cleanText = filterProfanity(text);
+    const cleanText = text;
     const msgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
     const activeReply = replyingTo ? { ...replyingTo } : null;
     clearReplyTarget();
