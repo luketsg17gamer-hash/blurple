@@ -136,7 +136,7 @@
   const PFP_DAX = "https://media1.tenor.com/m/In0NIiScPysAAAAC/head.gif";
   const JACK_GRUB_PFP = "https://media1.tenor.com/m/ySAZN2WdgJsAAAAC/hollowknight-grub.gif";
 
-  const SERVER_CHANNELS = ["announcements", "general", "random", "memes"];
+  const SERVER_CHANNELS = ["announcements", "general", "random", "memes", "bots"];
   const GAMING_CHANNELS = ["arcade-hub", "game-chat", "high-scores", "lfg"];
   const LINK_CHANNELS = ["web-links", "game-links"];
   const ALL_TEXT_CHANNELS = [...SERVER_CHANNELS, ...GAMING_CHANNELS, ...LINK_CHANNELS];
@@ -258,6 +258,22 @@
   function isCurrentUserOwner() {
     return Boolean(currentProfile && isOwnerName(currentProfile.name));
   }
+
+  /* =========================================================
+     RHOMBUS AI BOT (Google Apps Script backend)
+     ========================================================= */
+  const RHOMBUS_ENDPOINT = "https://script.google.com/macros/s/AKfycbyixZDQ50FjfCS-6SIAo05N9K03UdF6Uueze83bsSK1zImbs8-0i_6EjTa9z08dE-bVhA/exec";
+  const RHOMBUS_SECRET = "Jarvis";
+  const RHOMBUS_PFP = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%230f1115'/><polygon points='32,5 59,32 32,59 5,32' fill='%238b5cf6'/><polygon points='32,16 48,32 32,48 16,32' fill='%23c4b5fd'/><polygon points='32,24 40,32 32,40 24,32' fill='%235865f2'/></svg>";
+  const RHOMBUS_PROFILE = {
+    name: "Rhombus",
+    color: "#8b5cf6",
+    pfp: RHOMBUS_PFP,
+    banner: DEFAULT_BANNER,
+    badge: "BOT",
+    pfpCrop: null
+  };
+  let RHOMBUS_BUSY = false;
 
   function isAdminOrOwnerName(name) {
     if (!name) return false;
@@ -608,6 +624,7 @@
   function getProfileByName(name) {
     if (!name) return null;
     const key = name.toLowerCase().trim();
+    if (key === "rhombus") return RHOMBUS_PROFILE;
     if (PROFILES[key]) return PROFILES[key];
     return Object.values(PROFILES).find(p => p.name.toLowerCase().trim() === key) || null;
   }
@@ -3131,7 +3148,7 @@
     catContainer.style.display = 'flex';
     catContainer.style.justifyContent = 'space-between';
     catContainer.style.alignItems = 'center';
-    catContainer.innerHTML = `<span>Online — ${OTHER_MEMBERS.length}</span><span id="panelAddUser" title="Add Person" style="cursor:pointer;display:flex;align-items:center">${ICONS.plusSm}</span>`;
+    catContainer.innerHTML = `<span>Online — ${OTHER_MEMBERS.length + 1}</span><span id="panelAddUser" title="Add Person" style="cursor:pointer;display:flex;align-items:center">${ICONS.plusSm}</span>`;
     membersList.appendChild(catContainer);
 
     document.getElementById('panelAddUser').addEventListener('click', addCustomUser);
@@ -3140,7 +3157,50 @@
       membersList.appendChild(createMember(m));
     });
 
-    membersHeader.textContent = `Members — ${OTHER_MEMBERS.length}`;
+    membersList.appendChild(createBotMember());
+
+    membersHeader.textContent = `Members — ${OTHER_MEMBERS.length + 1}`;
+  }
+
+  function createBotMember() {
+    const div = document.createElement('div');
+    div.className = 'member';
+    div.title = 'AI bot — mention @Rhombus in #bots';
+    div.innerHTML = `
+      <div class="member-avatar" style="background:${RHOMBUS_PROFILE.color}">
+        ${renderAvatarInnerHtml(RHOMBUS_PROFILE.pfp, 'R', RHOMBUS_PROFILE.color, null)}
+        <div class="member-status status-online"></div>
+      </div>
+      <div class="member-info">
+        <div class="member-name">Rhombus <span class="custom-badge">BOT</span></div>
+        <div class="member-activity">AI bot</div>
+        <div class="member-rp-box">Mention @Rhombus in #bots</div>
+      </div>
+    `;
+    div.addEventListener('click', openBotsChannel);
+    return div;
+  }
+
+  function openBotsChannel() {
+    removeGroupHeaderActions();
+    clearReplyTarget();
+    currentMode = "server";
+    activeDmUser = null;
+    activeGroupChat = null;
+    currentChannel = "bots";
+    UNREAD_COUNTS[currentChannel] = 0;
+    setServerVisualActive("server");
+    membersPanel.style.display = 'flex';
+    inputArea.style.display = 'block';
+    channelNameEl.textContent = currentChannel;
+    headerIcon.innerHTML = ICONS.hash;
+    input.placeholder = "Message #bots — mention @Rhombus";
+    updateGlobalBadges();
+    renderSidebar();
+    renderMembers();
+    checkAnnouncementsInputState();
+    syncChattingPresenceIfNotPlaying(true);
+    syncAllMessages(true);
   }
 
   function createMember(m) {
@@ -3529,6 +3589,47 @@
       appendMessage(msgId, currentProfile.name, cleanText, getTime(), isImage || isDirectImageUrl(cleanText), true, activeReply);
       lastMessageCount += 1;
       window._lastRenderedChatSig = '';
+    }
+
+    if (currentMode === "server" && currentChannel === "bots" && /@\s*rhombus\b/i.test(text) && !isImage) {
+      if (isCurrentUserOwner()) askRhombus(text);
+      else showToast('Only Luke can command Rhombus.', true);
+    }
+  }
+
+  async function askRhombus(rawText) {
+    const question = String(rawText || '').replace(/@\s*rhombus\b/ig, '').trim() || 'Hello Rhombus!';
+    if (RHOMBUS_BUSY) {
+      showToast('Rhombus is still thinking…');
+      return;
+    }
+    RHOMBUS_BUSY = true;
+    typingUser.textContent = 'Rhombus';
+    typingIndicator.style.display = 'flex';
+    try {
+      const res = await fetch(RHOMBUS_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ secret: RHOMBUS_SECRET, action: 'chat', message: question })
+      });
+      const data = await res.json();
+      if (!data || !data.ok) throw new Error((data && data.error) || 'Rhombus did not answer.');
+      const reply = String(data.reply || '').trim() || '(Rhombus had nothing to say.)';
+      const botMsgId = 'bot_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+      await fbPut(`messages/bots/${botMsgId}`, {
+        channel: 'bots',
+        username: 'Rhombus',
+        message: reply,
+        msgId: botMsgId,
+        timestamp: new Date().toISOString(),
+        replyTo: null
+      });
+      if (currentMode === 'server' && currentChannel === 'bots') syncAllMessages(true);
+    } catch (e) {
+      showToast('Rhombus could not answer: ' + (e && e.message ? e.message : 'network error'), true);
+    } finally {
+      RHOMBUS_BUSY = false;
+      typingIndicator.style.display = 'none';
     }
   }
 
